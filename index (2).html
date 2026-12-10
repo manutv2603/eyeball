@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Eyeball</title>
+<meta name="claude:search" content="A daily perception game with eight quick challenges: count dots, predict where a ball lands, judge an angle, keep a beat, cut a bar at a fraction, stop a hidden countdown at zero, fill a glass to half and redraw a circle at the same size. Each answer is scored from 0 to 100, with practice mode and a crew leaderboard.">
+<meta name="theme-color" content="#f3efe6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Eyeball">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE game, crisp and precise, one thumb
+   IDEA an optician's test card: black marks on paper, one yellow highlight for the answer
+   PICTURE the square test field where each challenge is drawn and revealed
+   COLOUR paper #f3efe6, ink black, marker yellow #ffcc00, hit green, miss red
+   TYPE Unbounded 800 for names and scores + Inter
+   LAYOUT one screen, portrait: title and tabs, test field, controls under the thumb */
+:root{color-scheme:light;--bg:#f3efe6;--card:#fffdf8;--ink:#161616;--mute:#6b665c;--line:#d9d2c3;--acc:#ffcc00;--hit:#1d8a52;--mid:#d79a00;--miss:#d6452f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+h1,h2,.u{font-family:Unbounded,Inter,system-ui,sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:14px 16px 28px}
+.pri{background:var(--ink);color:var(--bg);border:0;min-height:52px;padding:0 26px;border-radius:26px;font-weight:700;font-size:17px}
+.ghost{background:transparent;border:1.5px solid var(--ink);min-height:44px;padding:0 16px;border-radius:22px;font-weight:600}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{font-size:30px;display:flex;align-items:center;gap:8px}
+.top h1 i{width:26px;height:26px;border-radius:50%;background:var(--ink);display:inline-grid;place-items:center}
+.top h1 i::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.tabs{display:flex;gap:4px;margin-left:auto;background:#e6e0d3;border-radius:22px;padding:3px}
+.tabs button{border:0;background:transparent;min-height:40px;padding:0 14px;border-radius:20px;font-weight:600;font-size:15px}
+.tabs button[aria-current=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="wrap top" style="padding-bottom:0">
+  <h1><i aria-hidden="true"></i>Eyeball</h1>
+  <nav class="tabs" aria-label="Views"><button data-v="today">Today</button><button data-v="practice">Practice</button><button data-v="crew">Crew</button></nav>
+</header>
+
+<main class="wrap">
+<style>
+.view[hidden]{display:none}
+.intro{background:var(--card);border:1.5px solid var(--ink);border-radius:20px;padding:18px}
+.intro h2{font-size:24px;margin-bottom:4px}
+.clist{list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.clist li{border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px;line-height:1.3}
+.clist b{display:block;font-size:15px}
+.intro .pri{width:100%;margin-top:4px}
+.ghead{display:flex;align-items:center;gap:10px;margin:6px 0}
+.ghead .step{font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
+.ghead b{font-family:Unbounded,sans-serif;font-size:20px}
+.ghead button{margin-left:auto;border:0;background:transparent;text-decoration:underline;min-height:44px;color:var(--mute)}
+.dots{display:flex;gap:4px;margin-bottom:8px}
+.dots i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.dots i.d{background:var(--ink)}
+.how{margin:0 0 10px;min-height:3em;font-size:16px}
+.arena{position:relative;background:var(--card);border:1.5px solid var(--ink);border-radius:18px;overflow:hidden;touch-action:none}
+.arena canvas{display:block;width:100%;height:auto;aspect-ratio:1;touch-action:none}
+.ctl{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-height:56px}
+.ctl .pri{flex:1 1 auto}
+.ctl input[type=number]{flex:1 1 6em;font:inherit;font-size:22px;font-weight:700;padding:10px 14px;border-radius:14px;border:1.5px solid var(--ink);background:var(--card);text-align:center;-webkit-user-select:text;user-select:text}
+.ctl input[type=range]{flex:1 1 100%;accent-color:var(--ink);height:44px}
+.big{font-family:Unbounded,sans-serif;font-weight:800;font-size:34px;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:center}
+.res{display:flex;align-items:center;gap:14px;flex:1 1 100%}
+.res .sc{font-family:Unbounded,sans-serif;font-weight:800;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+.res p{margin:0;font-size:15px;line-height:1.35}
+.sum{background:var(--card);border:1.5px solid var(--ink);border-radius:20px;padding:18px}
+.sum .tot{display:flex;align-items:baseline;gap:10px}
+.sum .tot b{font-family:Unbounded,sans-serif;font-size:64px;line-height:1;font-variant-numeric:tabular-nums}
+.rows{display:grid;gap:6px;margin:14px 0}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center;font-size:15px}
+.row .bar{height:12px;background:#ebe5d8;border-radius:6px;overflow:hidden}
+.row .bar i{display:block;height:100%;border-radius:6px}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+.sumbtns{display:flex;gap:10px;flex-wrap:wrap}
+.sumbtns .pri{flex:1 1 auto}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pgrid button{background:var(--card);border:1.5px solid var(--ink);border-radius:16px;text-align:left;padding:12px 14px;min-height:76px}
+.pgrid b{display:block;font-family:Unbounded,sans-serif;font-size:16px}
+.pgrid small{color:var(--mute);font-size:13px}
+.note{color:var(--mute);font-size:15px}
+.board{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.board li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:10px;align-items:center}
+.board li.me{border:1.5px solid var(--ink)}
+.board .rk{font-weight:700;color:var(--mute)}
+.board .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .mini{display:flex;gap:2px;margin-top:4px}
+.board .mini i{width:12px;height:6px;border-radius:2px}
+.board .pt{font-family:Unbounded,sans-serif;font-weight:800;font-size:24px;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 16px;max-width:calc(100% - 32px);z-index:30;font-weight:600}
+.toast[hidden]{display:none}
+</style>
+
+<section id="v-today" class="view">
+  <div id="todayBox"></div>
+</section>
+
+<section id="v-practice" class="view" hidden>
+  <p class="note">Play any challenge as often as you like. Your best score for each is kept on this phone.</p>
+  <div class="pgrid" id="pgrid"></div>
+</section>
+
+<section id="v-crew" class="view" hidden>
+  <div id="crewBox"></div>
+</section>
+
+<section id="v-play" class="view" hidden>
+  <div class="ghead"><span class="step" id="gstep"></span><b id="gname"></b><button id="quit">Quit</button></div>
+  <div class="dots" id="gdots"></div>
+  <p class="how" id="how"></p>
+  <div class="arena" id="arena"><canvas id="cv" aria-label="Challenge field"></canvas></div>
+  <div class="ctl" id="ctl"></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, set, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const fb=initializeApp({
+  apiKey:"AIzaSyCnytSPVIWwE3O7atjBO6bNZPfw4nVlCLI",
+  authDomain:"night-tab.firebaseapp.com",
+  projectId:"night-tab",
+  storageBucket:"night-tab.firebasestorage.app",
+  messagingSenderId:"23423999090",
+  appId:"1:23423999090:web:6e1fcab522c8bc9a3ff6eb",
+  databaseURL:"https://night-tab-default-rtdb.europe-west1.firebasedatabase.app"
+});
+const auth=getAuth(fb),rdb=getDatabase(fb),R=p=>ref(rdb,p);
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let tt=0;function toast(m){$('#toast').textContent=m;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,3500)}
+const pad=n=>String(n).padStart(2,'0');
+const dayKey=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const pts=(err,limit)=>Math.round(100*clamp(1-err/limit,0,1));
+const col=s=>s>=85?'var(--hit)':s>=60?'var(--mid)':'var(--miss)';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- canvas ---------- */
+const C=$('#cv'),X=C.getContext('2d');let W=300,H=300;
+function fit(){const w=Math.round(C.parentElement.clientWidth||300),d=window.devicePixelRatio||1;W=H=w;C.width=w*d;C.height=w*d;X.setTransform(d,0,0,d,0,0)}
+const INK='#161616',ACC='#ffcc00',MUTE='#9a9487',HIT='#1d8a52',MISS='#d6452f';
+const clear=()=>{X.clearRect(0,0,W,H)};
+const dot=(x,y,r,c)=>{X.beginPath();X.arc(x,y,r,0,Math.PI*2);X.fillStyle=c;X.fill()};
+const line=(x1,y1,x2,y2,c,w=3,dash)=>{X.beginPath();X.setLineDash(dash||[]);X.moveTo(x1,y1);X.lineTo(x2,y2);X.strokeStyle=c;X.lineWidth=w;X.lineCap='round';X.stroke();X.setLineDash([])};
+const text=(s,x,y,size=16,c=INK,al='center',wt=700)=>{X.font=`${wt} ${size}px Inter,system-ui,sans-serif`;X.fillStyle=c;X.textAlign=al;X.textBaseline='middle';X.fillText(s,x,y)};
+const ring=(x,y,r,c,w=3,dash)=>{X.beginPath();X.setLineDash(dash||[]);X.arc(x,y,Math.max(1,r),0,Math.PI*2);X.strokeStyle=c;X.lineWidth=w;X.stroke();X.setLineDash([])};
+const posOf=e=>{const b=C.getBoundingClientRect();return{x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height}};
+function offAll(){C.onpointerdown=C.onpointermove=C.onpointerup=C.onpointercancel=null}
+
+/* ---------- controls ---------- */
+let RUN=0;
+const alive=id=>id===RUN;
+const how=s=>{$('#how').textContent=s};
+const ctl=h=>{$('#ctl').innerHTML=h};
+function click(sel){return new Promise(r=>{const el=$(sel);if(el)el.addEventListener('click',r,{once:true})})}
+async function askNumber(label,min,max){
+  ctl(`<input id="num" type="number" inputmode="numeric" min="${min}" max="${max}" placeholder="${esc(label)}" aria-label="${esc(label)}"><button class="pri" id="ok">Guess</button>`);
+  const inp=$('#num');setTimeout(()=>inp.focus(),50);
+  return new Promise(r=>{const go=()=>{const v=+inp.value;if(inp.value!==''&&v>=min&&v<=max){inp.blur();r(v)}};$('#ok').addEventListener('click',go);inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()})});
+}
+let audio=null;
+function beep(at,hi){
+  if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=hi?1320:880;o.type='square';
+  g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(0.25,at+0.005);g.gain.exponentialRampToValueAtTime(0.0001,at+0.07);
+  o.connect(g);g.connect(audio.destination);o.start(at);o.stop(at+0.08);
+}
+/* iPhone only lets sound start inside a tap, so every tap unlocks it */
+function unlockAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;if(!audio)audio=new A();if(audio.state!=='running')audio.resume();
+  const b=audio.createBuffer(1,1,22050),s=audio.createBufferSource();s.buffer=b;s.connect(audio.destination);s.start(0)}catch(e){audio=null}}
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
+/* when a sound scheduled on the audio clock is actually heard, in performance.now() time (includes speaker/headphone delay where the phone reports it) */
+function audioToPerf(t){
+  try{const ts=audio.getOutputTimestamp&&audio.getOutputTimestamp();if(ts&&ts.performanceTime>0&&ts.contextTime>0)return ts.performanceTime+(t-ts.contextTime)*1000}catch(e){}
+  return performance.now()+(t-audio.currentTime)*1000+((audio.outputLatency||audio.baseLatency||0)*1000);
+}
+
+/* ---------- the eight challenges ---------- */
+const CH=[
+{k:'count',n:'Count',d:'How many dots?',async run(r,id){
+  const n=25+Math.floor(r()*126),rad=Math.max(3.5,W*.011),P=[];
+  for(let i=0;i<n;i++){let best=null,bd=-1;for(let t=0;t<14;t++){const x=W*.06+r()*W*.88,y=H*.06+r()*H*.88;let m=1e9;for(const p of P)m=Math.min(m,(p.x-x)**2+(p.y-y)**2);if(m>bd){bd=m;best={x,y}}}P.push(best)}
+  const draw=()=>{clear();for(const p of P)dot(p.x,p.y,rad,INK)};
+  how('Look at the dots. They disappear after 2 seconds.');ctl('<button class="pri" id="go">Show dots</button>');await click('#go');if(!alive(id))return;
+  draw();ctl('<span class="muted">Counting time…</span>');await sleep(2000);if(!alive(id))return;
+  clear();text('?',W/2,H/2,W*.3,'#e6e0d3',undefined,800);how('How many dots were there?');
+  const g=await askNumber('Number of dots',1,999);if(!alive(id))return;
+  draw();text(n+' dots',W/2,H-22,18,INK);
+  return{s:pts(Math.abs(g-n)/n,.4),m:`You said ${g}. There were ${n}.`};
+}},
+{k:'track',n:'Track',d:'Where will the ball land?',async run(r,id){
+  const gy=H*.86,x0=W*.08,y0=gy-H*.06,ap=gy-H*(.5+.3*r()),xl=W*(.45+.47*r());
+  const hu=y0-ap,hd=gy-ap,td=.95+.3*r(),g=2*hd/td**2,tu=Math.sqrt(2*hu/g),T=tu+td,vx=(xl-x0)/T,vy=g*tu;
+  const at=t=>({x:x0+vx*t,y:y0-vy*t+.5*g*t*t}),cut=tu*(.55+.35*r());
+  const base=()=>{clear();line(0,gy,W,gy,INK,3);for(let i=1;i<10;i++)line(W*i/10,gy,W*i/10,gy+8,MUTE,2)};
+  how('Watch the ball. It vanishes mid-air. Then tap where it will land.');ctl('<button class="pri" id="go">Throw</button>');await click('#go');if(!alive(id))return;
+  ctl('<span class="muted">Watch…</span>');
+  await new Promise(res=>{const t0=performance.now();const step=now=>{if(!alive(id))return res();const t=(now-t0)/1000;base();
+    for(let s=0;s<=Math.min(t,cut);s+=.03){const p=at(s);dot(p.x,p.y,2,MUTE)}
+    if(t<cut){const p=at(t);dot(p.x,p.y,W*.025,INK);requestAnimationFrame(step)}else res()};requestAnimationFrame(step)});
+  if(!alive(id))return;
+  base();for(let s=0;s<=cut;s+=.03){const p=at(s);dot(p.x,p.y,2,MUTE)}
+  how('Tap on the ground line where it lands.');ctl('<span class="muted">Tap the field</span>');
+  const tx=await new Promise(res=>{C.onpointerdown=e=>{offAll();res(posOf(e).x)}});if(!alive(id))return;
+  for(let s=cut;s<=T;s+=.02){const p=at(s);dot(p.x,p.y,2.2,ACC)}
+  dot(xl,gy,W*.025,ACC);ring(xl,gy,W*.025,INK,2);line(tx,gy-26,tx,gy+12,MISS,4);
+  const d=Math.abs(tx-xl);
+  return{s:pts(d/W,.15),m:d/W<.01?'Right on the spot.':`You were ${Math.round(d/W*100)}% of the field width off.`};
+}},
+{k:'angle',n:'Angle',d:'How many degrees?',async run(r,id){
+  const a=15+Math.floor(r()*151),rot=r()*Math.PI*2,cx=W/2,cy=H/2,L=W*.4;
+  const ax=rot,bx=rot+a*Math.PI/180;
+  const draw=()=>{clear();line(cx,cy,cx+Math.cos(ax)*L,cy+Math.sin(ax)*L,INK,5);line(cx,cy,cx+Math.cos(bx)*L,cy+Math.sin(bx)*L,INK,5);dot(cx,cy,6,INK)};
+  draw();how('Estimate the angle between the two lines, in degrees.');
+  ctl('<span class="big" id="av">90°</span><button class="pri" id="ok">Guess</button><input type="range" id="ar" min="0" max="180" value="90" aria-label="Angle in degrees">');
+  $('#ar').addEventListener('input',e=>{$('#av').textContent=e.target.value+'°'});
+  await click('#ok');if(!alive(id))return;const g=+$('#ar').value;
+  draw();X.beginPath();X.moveTo(cx,cy);X.arc(cx,cy,L*.35,ax,bx);X.closePath();X.fillStyle='rgba(255,204,0,.55)';X.fill();
+  text(a+'°',cx+Math.cos((ax+bx)/2)*L*.55,cy+Math.sin((ax+bx)/2)*L*.55,22,INK);
+  return{s:pts(Math.abs(g-a),25),m:`You said ${g}°. It was ${a}°.`};
+}},
+{k:'tempo',n:'Tempo',d:'Keep the beat going',async run(r,id){
+  const bpm=72+Math.floor(r()*61),I=60000/bpm,N=8;
+  const draw=(flash,label)=>{clear();dot(W/2,H/2,W*(flash?.28:.22),flash?ACC:'#ebe5d8');ring(W/2,H/2,W*.28,INK,3);text(label,W/2,H/2,20,INK)};
+  how(`Listen and watch ${N} beats, then keep tapping the same beat ${N} more times. Turn the sound on (silent switch off) for the best result.`);
+  draw(false,'Ready');ctl('<button class="pri" id="go">Start beat</button>');
+  await new Promise(res=>$('#go').addEventListener('click',()=>{unlockAudio();res()},{once:true}));if(!alive(id))return;
+  ctl('<span class="muted">Watch and listen…</span>');
+  if(audio&&audio.state!=='running'){try{await Promise.race([audio.resume(),sleep(500)])}catch(e){}}
+  if(!alive(id))return;
+  let beats;
+  if(audio&&audio.state==='running'){
+    const a0=audio.currentTime+.6;for(let i=0;i<N;i++)beep(a0+i*I/1000,i===0);
+    await sleep(60);beats=Array.from({length:N},(_,i)=>audioToPerf(a0+i*I/1000));
+  }else{const t0=performance.now()+600;beats=Array.from({length:N},(_,i)=>t0+i*I)}
+  const b0=beats[0],exp=Array.from({length:N},(_,k)=>b0+(N+k)*I),taps=[];
+  await new Promise(res=>{const step=now=>{if(!alive(id))return res();
+    if(now>=beats[N-1]+I*.5)return res();
+    let k=-1;for(let i=0;i<N;i++)if(now>=beats[i]&&now-beats[i]<110)k=i;
+    if(k>=0)draw(true,String(k+1));else draw(false,now<b0?'Ready':'');requestAnimationFrame(step)};requestAnimationFrame(step)});
+  if(!alive(id))return;
+  how('Your turn: tap the circle on the beat.');draw(false,'Tap!');
+  await new Promise(res=>{let to=setTimeout(fin,exp[N-1]-performance.now()+I*2.5);
+    function fin(){clearTimeout(to);offAll();res()}
+    C.onpointerdown=e=>{const now=e.timeStamp>1e3?e.timeStamp:performance.now();if(now<beats[N-1]+I*.35)return;taps.push(now);
+      dot(W/2,H/2,W*.28,ACC);ring(W/2,H/2,W*.28,INK,3);text(String(taps.length),W/2,H/2,28,INK);setTimeout(()=>{if(alive(id)&&taps.length<N)draw(false,'Tap!')},90);
+      clearTimeout(to);if(taps.length>=N)fin();else to=setTimeout(fin,I*2.5)}});
+  if(!alive(id))return;
+  const errs=exp.map((e,k)=>taps[k]!==undefined?Math.abs(taps[k]-e):I*.5),me=errs.reduce((a,b)=>a+b,0)/N;
+  const hit=exp.map((e,k)=>taps[k]!==undefined?taps[k]-e:null).filter(v=>v!==null),bias=hit.length?hit.reduce((a,b)=>a+b,0)/hit.length:0;
+  clear();const y1=H*.4,y2=H*.6,x=t=>W*.06+(t-exp[0]+I)/(I*(N+1))*W*.88;
+  text('Beat',W*.06,y1-24,14,MUTE,'left');text('Your taps',W*.06,y2+24,14,MUTE,'left');
+  exp.forEach(e=>line(x(e),y1-12,x(e),y1+12,INK,4));taps.slice(0,N).forEach(t=>line(x(t),y2-12,x(t),y2+12,ACC,4));
+  exp.forEach((e,k)=>{if(taps[k]!==undefined)line(x(e),y1+12,x(taps[k]),y2-12,MUTE,1.5)});
+  const lean=Math.abs(bias)<25?'Nicely centred on the beat.':bias<0?`You tended to tap ${Math.round(-bias)} ms early.`:`You tended to tap ${Math.round(bias)} ms late.`;
+  return{s:pts(me,I*.3),m:taps.length<N?`Only ${taps.length} of ${N} taps. Average miss ${Math.round(me)} ms at ${bpm} BPM.`:`On average ${Math.round(me)} ms off at ${bpm} BPM. ${lean}`};
+}},
+{k:'split',n:'Split',d:'Cut at the fraction',async run(r,id){
+  const F=[[1,3],[2,3],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[1,6],[5,6],[3,8],[5,8],[2,7],[5,7]],[a,b]=F[Math.floor(r()*F.length)];
+  const len=W*(.62+.28*r()),x1=(W-len)*(.15+.7*r()),x2=x1+len,y=H*(.35+.3*r()),th=Math.max(26,H*.08);
+  let cx=null;
+  const draw=()=>{clear();X.fillStyle='#ebe5d8';X.fillRect(x1,y-th/2,len,th);X.strokeStyle=INK;X.lineWidth=3;X.strokeRect(x1,y-th/2,len,th);if(cx!==null)line(cx,y-th,cx,y+th,MISS,4)};
+  draw();how(`Cut the bar at ${a}/${b} from the left. Tap or drag on the bar, then press Cut.`);
+  ctl(`<span class="big">${a}/${b}</span><button class="pri" id="ok" disabled>Cut</button>`);
+  const mv=e=>{cx=clamp(posOf(e).x,x1,x2);draw();$('#ok').disabled=false};
+  C.onpointerdown=e=>{C.setPointerCapture(e.pointerId);mv(e);C.onpointermove=mv};C.onpointerup=()=>{C.onpointermove=null};
+  await click('#ok');offAll();if(!alive(id))return;
+  const t=x1+len*a/b;draw();line(t,y-th,t,y+th,ACC,6);line(t,y-th,t,y+th,INK,1.5);
+  const got=(cx-x1)/len;
+  return{s:pts(Math.abs(got-a/b),.08),m:`Your cut: ${Math.round(got*100)}%. ${a}/${b} is ${Math.round(a/b*100)}%.`};
+}},
+{k:'zero',n:'Stop at zero',d:'Hidden countdown',async run(r,id){
+  const start=3+Math.floor(r()*3),showFor=1+r()*.8;
+  const draw=(s,c=INK)=>{clear();text(s,W/2,H/2,W*.2,c,undefined,800)};
+  draw(start.toFixed(2));how(`The timer counts down from ${start}. After a moment the numbers vanish. Tap when you think it hits 0.00.`);
+  ctl('<button class="pri" id="go">Start</button>');await click('#go');if(!alive(id))return;
+  ctl('<span class="muted">Tap the field at zero</span>');
+  const t0=performance.now(),zero=t0+start*1000;let tap=null;
+  C.onpointerdown=()=>{if(tap===null)tap=performance.now()};
+  await new Promise(res=>{const step=now=>{if(!alive(id))return res();const left=(zero-now)/1000;
+    if(tap!==null||left<-2.5)return res();
+    if((now-t0)/1000<showFor)draw(Math.max(0,left).toFixed(2));else draw('?.??','#cfc8b8');requestAnimationFrame(step)};requestAnimationFrame(step)});
+  offAll();if(!alive(id))return;
+  const err=tap===null?2.5:(tap-zero)/1000;draw((err>0?'+':err<0?'−':'')+Math.abs(err).toFixed(2),Math.abs(err)<.1?HIT:INK);text('seconds off',W/2,H/2+W*.15,18,MUTE);
+  return{s:pts(Math.abs(err),.6),m:tap===null?'You never tapped.':err<0?`You stopped ${Math.abs(err).toFixed(2)} s early.`:`You stopped ${err.toFixed(2)} s late.`};
+}},
+{k:'fill',n:'Half fill',d:'Fill to exactly half',async run(r,id){
+  const gw=W*.42,gh=H*.66,cx=W/2,bot=H*.86,top=bot-gh,taper=(r()*.5-.15),speed=.22+r()*.2;
+  const tw=gw*(1+taper),bw=gw*(1-taper);
+  const xAt=(y,side)=>{const f=(bot-y)/gh,w=bw+(tw-bw)*f;return cx+side*w/2};
+  let lvl=0,filling=false;
+  const draw=(reveal)=>{clear();const ly=bot-gh*lvl;
+    if(lvl>0){X.beginPath();X.moveTo(xAt(bot,-1),bot);X.lineTo(xAt(ly,-1),ly);X.lineTo(xAt(ly,1),ly);X.lineTo(xAt(bot,1),bot);X.closePath();X.fillStyle='#7cc3e6';X.fill()}
+    X.beginPath();X.moveTo(xAt(top,-1),top);X.lineTo(xAt(bot,-1),bot);X.lineTo(xAt(bot,1),bot);X.lineTo(xAt(top,1),top);X.strokeStyle=INK;X.lineWidth=4;X.lineJoin='round';X.stroke();
+    if(reveal){const hy=bot-gh/2;line(xAt(hy,-1)-16,hy,xAt(hy,1)+16,hy,INK,2,[6,6]);text('half',xAt(hy,1)+20,hy,14,INK,'left')}};
+  draw();how('Press and hold the glass to pour. Let go when it is exactly half full (half the height).');
+  ctl('<span class="muted">Hold the field to pour</span>');
+  await new Promise(res=>{let last=0;
+    const step=now=>{if(!alive(id))return res();if(filling){if(last)lvl=Math.min(1,lvl+speed*(now-last)/1000);last=now;draw(false);if(lvl>=1){filling=false;offAll();return res()}requestAnimationFrame(step)}};
+    C.onpointerdown=e=>{if(lvl>0)return;C.setPointerCapture(e.pointerId);filling=true;last=0;requestAnimationFrame(step)};
+    C.onpointerup=C.onpointercancel=()=>{if(filling){filling=false;offAll();res()}}});
+  if(!alive(id))return;
+  draw(true);const err=Math.abs(lvl-.5)*100;
+  return{s:pts(err,12),m:`You filled ${Math.round(lvl*100)}% of the height.`};
+}},
+{k:'size',n:'Same size',d:'Redraw the circle',async run(r,id){
+  const rad=W*(.08+.22*r()),ox=rad+W*.05+r()*(W-2*rad-W*.1),oy=rad+H*.05+r()*(H-2*rad-H*.1);
+  how('Remember the size of the circle. It disappears after 1.5 seconds.');ctl('<button class="pri" id="go">Show circle</button>');await click('#go');if(!alive(id))return;
+  clear();ring(ox,oy,rad,INK,5);ctl('<span class="muted">Remember it…</span>');await sleep(1500);if(!alive(id))return;
+  clear();how('Press anywhere and drag outwards to draw the same size circle. Let go to submit.');ctl('<span class="muted">Drag on the field</span>');
+  const got=await new Promise(res=>{let c=null,cr=0;
+    C.onpointerdown=e=>{C.setPointerCapture(e.pointerId);c=posOf(e);cr=0};
+    C.onpointermove=e=>{if(!c)return;const p=posOf(e);cr=Math.hypot(p.x-c.x,p.y-c.y);clear();ring(c.x,c.y,cr,ACC,5);dot(c.x,c.y,3,INK)};
+    C.onpointerup=()=>{if(c&&cr>4){offAll();res({c,cr})}else c=null}});
+  if(!alive(id))return;
+  clear();ring(got.c.x,got.c.y,rad,INK,4,[8,7]);ring(got.c.x,got.c.y,got.cr,ACC,5);
+  const e=Math.abs(got.cr-rad)/rad;
+  return{s:pts(e,.3),m:got.cr>rad?`${Math.round(e*100)}% too big. Dashed is the real size.`:`${Math.round(e*100)}% too small. Dashed is the real size.`};
+}}
+];
+const CK=Object.fromEntries(CH.map(c=>[c.k,c]));
+
+/* ---------- flow ---------- */
+let view='today',user=null,crew=null,boardSub=null,board={};
+const today=()=>dayKey();
+function show(v){view=v;document.querySelectorAll('.tabs [data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+  if(v==='today')renderToday();if(v==='practice')renderPractice();if(v==='crew')renderCrew()}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;RUN++;offAll();show(b.dataset.v)});
+$('#quit').addEventListener('click',()=>{RUN++;offAll();show(mode==='daily'?'today':'practice')});
+
+let mode='daily';
+async function playOne(c,r,step,total){
+  const id=RUN;
+  document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-play');
+  $('#gstep').textContent=total>1?`${step} / ${total}`:'Practice';$('#gname').textContent=c.n;
+  $('#gdots').innerHTML=total>1?Array.from({length:total},(_,i)=>`<i class="${i<step-1?'d':''}"></i>`).join(''):'';
+  fit();clear();const res=await c.run(r,id);offAll();if(!alive(id)||!res)return null;
+  how(res.m);
+  ctl(`<div class="res"><span class="sc" style="color:${col(res.s)}">${res.s}</span><p>${res.s>=95?'Perfect.':res.s>=85?'Very close.':res.s>=60?'Not bad.':'Way off.'}</p></div><button class="pri" id="nx">${total>1&&step<total?'Next challenge':'Done'}</button>`);
+  await click('#nx');if(!alive(id))return null;return res.s;
+}
+async function playDaily(){
+  mode='daily';RUN++;const id=RUN,d=today(),scores={};
+  const saved=LS.get('eye-run-'+d,{});Object.assign(scores,saved);
+  for(let i=0;i<CH.length;i++){const c=CH[i];if(scores[c.k]!==undefined)continue;
+    const s=await playOne(c,rng(hash(d+':'+c.k)),i+1,CH.length);if(s===null||!alive(id))return;
+    scores[c.k]=s;LS.set('eye-run-'+d,scores)}
+  const total=Math.round(CH.reduce((a,c)=>a+scores[c.k],0)/CH.length);
+  const done={total,scores,at:Date.now()};LS.set('eye-day-'+d,done);
+  const hist=LS.get('eye-hist',{}),prevBest=Math.max(-1,...Object.values(hist));hist[d]=total;LS.set('eye-hist',hist);
+  const best=LS.get('eye-best',{});for(const c of CH)if(!(best[c.k]>=scores[c.k]))best[c.k]=scores[c.k];LS.set('eye-best',best);
+  if(prevBest>=0&&total>prevBest)toast('New personal record: '+total+'!');
+  submit(d,done);show('today');
+}
+async function playPractice(k){
+  mode='practice';RUN++;const id=RUN;
+  while(alive(id)){const c=k==='mix'?CH[Math.floor(Math.random()*CH.length)]:CK[k];
+    const s=await playOne(c,rng((Math.random()*4294967296)>>>0),1,1);if(s===null||!alive(id))return;
+    const best=LS.get('eye-best',{});if(!(best[c.k]>=s)){best[c.k]=s;LS.set('eye-best',best);if(s>0)toast('New best for '+c.n+': '+s)}
+    ctl(`<div class="res"><span class="sc" style="color:${col(s)}">${s}</span><p>Best: ${best[c.k]}</p></div><button class="ghost" id="bk">Back</button><button class="pri" id="ag">Again</button>`);
+    const which=await Promise.race([click('#ag').then(()=>'ag'),click('#bk').then(()=>'bk')]);if(!alive(id))return;
+    if(which==='bk'){show('practice');return}}
+}
+
+/* ---------- views ---------- */
+function rowsHtml(scores){return CH.map(c=>{const s=scores[c.k]??0;return `<div class="row"><span>${c.n}</span><div class="bar"><i style="width:${s}%;background:${col(s)}"></i></div><b>${s}</b></div>`}).join('')}
+function renderToday(){
+  const d=today(),done=LS.get('eye-day-'+d,null),part=LS.get('eye-run-'+d,{}),n=Object.keys(part).length;
+  const hist=LS.get('eye-hist',{}),days=Object.keys(hist).sort(),avg=days.length?Math.round(days.reduce((a,k)=>a+hist[k],0)/days.length):0;
+  let streak=0;{const t=new Date();for(;;){if(hist[dayKey(t)]===undefined)break;streak++;t.setDate(t.getDate()-1)}}
+  if(done){
+    $('#todayBox').innerHTML=`<div class="sum"><div class="muted">Today, ${new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})}</div>
+      <div class="tot"><b style="color:${col(done.total)}">${done.total}</b><span class="muted">/ 100</span></div>
+      <div class="rows">${rowsHtml(done.scores)}</div>
+      <p class="note">Days played: ${days.length} · Your average: ${avg} · Streak: ${streak} day${streak===1?'':'s'}. A new set of challenges comes tomorrow.</p>
+      <div class="sumbtns"><button class="pri" id="share">Share result</button><button class="ghost" id="tocrew">Crew board</button></div></div>`;
+    $('#todayBox').insertAdjacentHTML('beforeend',recordsHtml());
+    $('#share').addEventListener('click',()=>share(d,done));$('#tocrew').addEventListener('click',()=>show('crew'));
+  }else{
+    $('#todayBox').innerHTML=`<div class="intro"><h2>Today's eight</h2><p class="muted" style="margin:0">Everyone gets the same challenges today. Each answer scores 0 to 100: the closer, the more points. One try each.</p>
+      <ul class="clist">${CH.map(c=>`<li><b>${c.n}</b>${c.d}</li>`).join('')}</ul>
+      <button class="pri" id="start">${n?`Continue (${n} of ${CH.length} done)`:'Start'}</button></div>`;
+    $('#todayBox').insertAdjacentHTML('beforeend',recordsHtml());
+    $('#start').addEventListener('click',playDaily);
+  }
+}
+function recordsHtml(){
+  const hist=LS.get('eye-hist',{}),best=LS.get('eye-best',{}),days=Object.keys(hist);
+  if(!days.length&&!Object.keys(best).length)return '';
+  const top=days.length?days.reduce((a,k)=>hist[k]>hist[a]?k:a):null;
+  return `<div class="sum" style="margin-top:14px"><h2 style="font-size:22px">Your records</h2>
+    ${top?`<div class="tot" style="margin-top:8px"><b style="font-size:48px">${hist[top]}</b><span class="muted">best daily score, ${parseDay(top).toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'})}</span></div>`:''}
+    <p class="note" style="margin:10px 0 0">Best score per challenge, from daily rounds and practice:</p>
+    <div class="rows">${CH.map(c=>{const v=best[c.k];return `<div class="row"><span>${c.n}</span><div class="bar"><i style="width:${v??0}%;background:${v===undefined?'transparent':col(v)}"></i></div><b>${v??'–'}</b></div>`}).join('')}</div></div>`;
+}
+const parseDay=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+function renderPractice(){
+  const best=LS.get('eye-best',{});
+  $('#pgrid').innerHTML=CH.map(c=>`<button data-p="${c.k}"><b>${c.n}</b><small>${best[c.k]!==undefined?'Best: '+best[c.k]:c.d}</small></button>`).join('')+`<button data-p="mix"><b>Random mix</b><small>A surprise each round</small></button>`;
+}
+$('#pgrid').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)playPractice(b.dataset.p)});
+async function share(d,done){
+  const sq=CH.map(c=>{const s=done.scores[c.k];return s>=85?'🟩':s>=60?'🟨':'🟥'}).join('');
+  const txt=`Eyeball ${new Date().toLocaleDateString([],{day:'numeric',month:'short'})}: ${done.total}/100\n${sq}\n${location.origin+location.pathname}`;
+  try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(txt);toast('Result copied')}catch(e){toast(txt)}
+}
+
+/* ---------- crew board ---------- */
+function submit(d,done){
+  if(!user||!crew)return;
+  set(R(`games/eyeball/${crew}/${d}/${user.uid}`),{name:user.displayName||(user.email||'').split('@')[0]||'Someone',total:done.total,scores:done.scores,at:done.at}).then(()=>toast('Score sent to your crew')).catch(()=>toast('Could not send your score to the crew.'));
+}
+function watchBoard(){
+  if(boardSub){boardSub();boardSub=null}board={};
+  if(!user||!crew)return;
+  boardSub=onValue(R(`games/eyeball/${crew}/${today()}`),s=>{board=s.val()||{};if(view==='crew')renderCrew()},()=>{if(view==='crew')$('#crewBox').innerHTML='<p class="note">Could not load the crew board. Check that the new database rules are published.</p>'});
+}
+function renderCrew(){
+  const box=$('#crewBox');
+  if(!user){box.innerHTML=`<div class="intro"><h2>Crew board</h2><p class="muted">See how your Night Tab crew did today. Sign in with the same Google account you use for Night Tab.</p><button class="pri" id="gin">Continue with Google</button><p class="note" id="lerr"></p></div>`;
+    $('#gin').addEventListener('click',signIn);return}
+  if(!crew){box.innerHTML=`<div class="intro"><h2>No crew yet</h2><p class="muted">The board uses your crew from Night Tab. Create or join a crew there (Friends tab), then come back.</p><button class="ghost" id="rc">Check again</button></div>`;$('#rc').addEventListener('click',loadCrew);return}
+  const list=Object.entries(board).map(([id,v])=>({id,...v})).sort((a,b)=>b.total-a.total);
+  const mine=LS.get('eye-day-'+today(),null);
+  box.innerHTML=`<h2 style="font-size:24px;margin:8px 0 2px">Today's board</h2><p class="note" style="margin:0">${list.length} played today in your crew.</p>
+    <ul class="board">${list.length?list.map((v,i)=>`<li class="${v.id===user.uid?'me':''}"><span class="rk">${i+1}</span><div><div class="nm">${esc(v.id===user.uid?'You':v.name||'Someone')}</div><div class="mini">${CH.map(c=>{const s=(v.scores||{})[c.k]??0;return `<i title="${c.n}" style="background:${col(s)}"></i>`}).join('')}</div></div><span class="pt">${esc(v.total)}</span></li>`).join(''):'<li><span></span><span class="muted">Nobody has played today yet.</span><span></span></li>'}</ul>
+    ${mine?(board[user.uid]?'':'<button class="ghost" id="resend">Send my score</button>'):'<button class="pri" id="playnow">Play today\'s eight</button>'}`;
+  const rs=$('#resend');if(rs)rs.addEventListener('click',()=>submit(today(),mine));
+  const pn=$('#playnow');if(pn)pn.addEventListener('click',()=>show('today'));
+}
+async function signIn(){
+  const p=new GoogleAuthProvider();
+  try{await signInWithPopup(auth,p)}catch(e){const c=(e&&e.code)||'';if(c.includes('popup-blocked')||c.includes('operation-not-supported')){try{await signInWithRedirect(auth,p)}catch(e2){}}else if(!c.includes('popup-closed')&&$('#lerr'))$('#lerr').textContent='Sign-in failed ('+c+').'}
+}
+getRedirectResult(auth).catch(()=>{});
+async function loadCrew(){
+  if(!user)return;
+  try{const s=await get(R('users/'+user.uid+'/profile/crew'));crew=s.val()||null}catch(e){crew=null}
+  watchBoard();
+  const d=today(),mine=LS.get('eye-day-'+d,null);if(mine&&crew&&!board[user.uid])submit(d,mine);
+  if(view==='crew')renderCrew();
+}
+onAuthStateChanged(auth,u=>{user=u;crew=null;if(u)loadCrew();else{watchBoard();if(view==='crew')renderCrew()}});
+
+const h=location.hash.slice(1);show(['today','practice','crew'].includes(h)?h:'today');
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='today')renderToday()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
